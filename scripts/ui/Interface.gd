@@ -1,0 +1,231 @@
+extends CanvasLayer
+
+const Mission := preload("../missions/OneItem.gd")
+const DARK := Color("10252cef")
+const LIME := Color("ccf451")
+const PAPER := Color("f6f7ed")
+var mission: Mission
+var mode := ""
+
+var panel := ColorRect.new()
+var column := VBoxContainer.new()
+var hud := Control.new()
+var objective: Label
+var prompt: Label
+var subtitle: Label
+var meters: Array[ProgressBar] = []
+var values: Array[Label] = []
+var remaining := 0.0
+var started := false
+static var restart := false
+static var sensitivity := .003
+
+func text_node(parent: Node, title: String, size: int, color: Color = PAPER) -> Label:
+	var label := Label.new()
+	label.text = title
+	label.add_theme_font_size_override("font_size",size)
+	label.add_theme_color_override("font_color",color)
+	parent.add_child(label)
+	return label
+
+func button(title: String, handler: Callable, bright: bool = false) -> void:
+	var btn := Button.new()
+	btn.text = "   "+title
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.custom_minimum_size.y = 56
+	btn.add_theme_font_size_override("font_size",24)
+	for state: String in ["normal","hover","pressed","focus"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = (LIME if bright else Color("26414a")) if state=="normal" else Color("49727b")
+		if state=="focus":
+			style.draw_center = false
+			style.set_border_width_all(2)
+			style.border_color = PAPER
+		btn.add_theme_stylebox_override(state,style)
+	btn.add_theme_color_override("font_color",DARK if bright else PAPER)
+	btn.pressed.connect(handler)
+	column.add_child(btn)
+
+func card(pos: Vector2, dimensions: Vector2) -> ColorRect:
+	var rect := ColorRect.new()
+	rect.color = DARK
+	rect.position = pos
+	rect.size = dimensions
+	hud.add_child(rect)
+	return rect
+
+func bind(current: Mission) -> void:
+	mission = current
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	mission.player.sensitivity = sensitivity
+	mission.message.connect(say)
+	mission.finished.connect(results)
+	add_child(hud)
+	var task := card(Vector2(48,46),Vector2(760,114))
+	text_node(task,"01    /    I ONLY HAVE ONE ITEM!",21,LIME).position = Vector2(26,16)
+	objective = text_node(task,"",27)
+	objective.position = Vector2(26,53)
+	var stats := card(Vector2(1462,46),Vector2(410,225))
+	for i in 3:
+		var y := 16+i*69
+		text_node(stats,["KAREN POWER","CHAOS LEVEL","SECURITY ATTENTION"][i],19).position = Vector2(24,y)
+		var value := text_node(stats,"",19)
+		value.position = Vector2(340,y)
+		values.append(value)
+		var bar := ProgressBar.new()
+		bar.position = Vector2(24,y+34)
+		bar.size = Vector2(360,11)
+		bar.show_percentage = false
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = [LIME,Color("ffb053"),Color("ff6262")][i]
+		bar.add_theme_stylebox_override("fill",fill)
+		stats.add_child(bar)
+		meters.append(bar)
+	prompt = text_node(card(Vector2(570,953),Vector2(780,68)),"",26,LIME)
+	prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	subtitle = text_node(hud,"",29)
+	subtitle.position = Vector2(0,856)
+	subtitle.size.x = 1920
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_constant_override("outline_size",9)
+	add_child(panel)
+	panel.color = DARK
+	panel.size = Vector2(800,1080)
+	panel.add_child(column)
+	column.position = Vector2(72,90)
+	column.size.x = 656
+	column.add_theme_constant_override("separation",13)
+	if restart:
+		restart = false
+		play()
+	else: menu()
+
+func screen(id: String, title: String) -> void:
+	mode = id
+	get_tree().paused = id != "dialogue"
+	mission.player.talking = id == "dialogue"
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	hud.hide()
+	panel.show()
+	for child in column.get_children():
+		column.remove_child(child)
+		child.queue_free()
+	column.size = Vector2(656,0)
+	text_node(column,"FRESHWAY    /    CUSTOMER RELATIONS     +",20,LIME)
+	text_node(column,title,42 if title.length()>13 else 70)
+
+func play() -> void:
+	started = true
+	panel.hide()
+	hud.show()
+	mode = "play"
+	mission.player.talking = false
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func menu() -> void:
+	screen("main","KAREN\nSIMULATOR")
+	text_node(column,"One item. Eight people in your way.\n",28)
+	button("New Game",play,true)
+	button("Mission selection",selection)
+	button("Settings",settings)
+	button("Quit",get_tree().quit)
+	text_node(column,"\nWASD   Move     Shift   Run     Mouse   Look\nE   Interact     Q   Talk     F   Complain\nR   Manager     Tab   Goals     Esc   Pause",22)
+
+func selection() -> void:
+	screen("missions","MISSIONS")
+	button("01    I ONLY HAVE ONE ITEM!",play,true)
+	button("Back",menu)
+
+func pause() -> void:
+	screen("paused","PAUSED")
+	button("Resume",play,true)
+	button("Settings",settings)
+	button("Restart mission",reload.bind(true))
+	button("Main menu",reload.bind(false))
+
+func settings() -> void:
+	screen("settings","SETTINGS")
+	text_node(column,"Mouse sensitivity",24)
+	var slider := HSlider.new()
+	slider.min_value = .001
+	slider.max_value = .009
+	slider.step = .00025
+	slider.value = sensitivity
+	slider.value_changed.connect(func(value: float) -> void:
+		sensitivity = value
+		mission.player.sensitivity = value)
+	column.add_child(slider)
+	button("Back",pause if started else menu)
+
+func reload(next: bool) -> void:
+	restart = next
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+func goals() -> void:
+	screen("goals","OBJECTIVES")
+	text_node(column,"01    Enter Freshway\n02    Take one item\n03    Approach checkout 01\n04    Skip the queue or wait\n05    Handle the customers\n06    Secure service\n07    Pay $1.49\n08    Leave through the entrance\n",27)
+	text_node(column,mission.objective(),24,LIME)
+	button("Resume",play)
+
+func dialogue() -> void:
+	if not mission.entered or mission.paid: return
+	var other := mission.closest()
+	screen("dialogue","Speak to "+other.role if other else "Social actions")
+	for id: String in mission.social.actions:
+		var delay := ceili(mission.social.cooldowns.get(id,0))
+		var title: String = mission.social.actions[id][0]
+		if delay: title += "   (%ds)"%delay
+		button(title,choose.bind(id),id=="polite")
+	button("Back",play)
+
+func choose(id: String) -> void:
+	play()
+	mission.act(id)
+
+func results(rank: String, stats: String) -> void:
+	screen("results",rank)
+	# Keep the visual rig animating while the rest of the world is frozen.
+	mission.player.model.process_mode = Node.PROCESS_MODE_ALWAYS
+	text_node(column,stats,26)
+	button("Restart mission",reload.bind(true),true)
+	button("Main menu",reload.bind(false))
+
+func say(line: String) -> void:
+	subtitle.text = line
+	remaining = 3.8
+
+func _process(dt: float) -> void:
+	if mode=="results":
+		mission.player.model.animate(dt,0)
+	if mode!="play": return
+	remaining -= dt
+	subtitle.visible = remaining>0
+	objective.text = mission.objective()
+	prompt.text = mission.prompt()
+	prompt.get_parent().visible = not prompt.text.is_empty()
+	prompt.reset_size()
+	prompt.position = (Vector2(780,68)-prompt.size)*.5
+	var social := mission.social
+	for i in 3:
+		meters[i].value = [social.power,social.chaos,social.attention][i]
+		values[i].text = str(roundi(meters[i].value))
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause"):
+		match mode:
+			"play": pause()
+			"paused","dialogue","goals": play()
+			"missions": menu()
+			"settings":
+				if started: pause()
+				else: menu()
+	elif mode=="play":
+		if event.is_action_pressed("interact") and mission.interact(): dialogue()
+		elif event.is_action_pressed("choices"): dialogue()
+		elif event.is_action_pressed("complain"): mission.act("complain")
+		elif event.is_action_pressed("manager"): mission.act("manager")
+		elif event.is_action_pressed("objectives"): goals()
+	elif mode=="goals" and event.is_action_pressed("objectives"): play()
+	elif mode=="dialogue" and event.is_action_pressed("choices"): play()

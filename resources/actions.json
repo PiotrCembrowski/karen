@@ -1,0 +1,13 @@
+{
+ "polite":["Excuse me, I only have one item.",2,"talk",0,6,0],
+ "priority":["I'm in a hurry.",3,"point",10,10,4],
+ "lie":["I was already standing here.",4,"point",16,12,10],
+ "friend":["My friend is holding my place.",3,"talk",12,9,6],
+ "ego":["Do you know who I am?",4,"cross",21,15,12],
+ "complain":["This is absolutely unacceptable!   [F]",3,"complain",24,18,14],
+ "manager":["I want to speak to your manager.   [R]",6,"point",12,10,6],
+ "review":["I'm leaving a one-star review.",4,"point",17,13,9],
+ "record":["I'm recording this.",5,"record",18,16,15],
+ "drama":["EVERYBODY! Witness this injustice!",6,"drama",46,26,34],
+ "wait":["Fine, I'll wait.",2,"cross",-26,-6,-22]
+}
