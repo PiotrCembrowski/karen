@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const NPC := preload("../npc/NPC.gd")
 const Mission := preload("../missions/OneItem.gd")
 const DARK := Color("10252cef")
 const LIME := Color("ccf451")
@@ -13,6 +14,11 @@ var hud := Control.new()
 var objective: Label
 var prompt: Label
 var subtitle: Label
+var speaker: NPC
+var respondent: NPC
+var reply := ColorRect.new()
+var attribution: Label
+var quote: Label
 var meters: Array[ProgressBar] = []
 var values: Array[Label] = []
 var remaining := 0.0
@@ -32,7 +38,7 @@ func button(title: String, handler: Callable, bright: bool = false) -> void:
 	var btn := Button.new()
 	btn.text = "   "+title
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	btn.custom_minimum_size.y = 56
+	btn.custom_minimum_size.y = 50 if mode == "dialogue" else 56
 	btn.add_theme_font_size_override("font_size",24)
 	for state: String in ["normal","hover","pressed","focus"]:
 		var style := StyleBoxFlat.new()
@@ -59,6 +65,7 @@ func bind(current: Mission) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mission.player.sensitivity = sensitivity
 	mission.message.connect(say)
+	mission.customer_spoke.connect(show_reply)
 	mission.finished.connect(results)
 	add_child(hud)
 	var task := card(Vector2(48,46),Vector2(760,114))
@@ -88,6 +95,16 @@ func bind(current: Mission) -> void:
 	subtitle.size.x = 1920
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_constant_override("outline_size",9)
+	add_child(reply)
+	reply.hide()
+	reply.color = DARK
+	reply.size = Vector2(960, 142)
+	attribution = text_node(reply, "", 21, LIME)
+	attribution.position = Vector2(26, 15)
+	quote = text_node(reply, "", 28)
+	quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quote.position = Vector2(26, 48)
+	quote.size = Vector2(908, 88)
 	add_child(panel)
 	panel.color = DARK
 	panel.size = Vector2(800,1080)
@@ -102,8 +119,9 @@ func bind(current: Mission) -> void:
 
 func screen(id: String, title: String) -> void:
 	mode = id
-	get_tree().paused = id != "dialogue"
-	mission.player.talking = id == "dialogue"
+	get_tree().paused = true
+	reply.hide()
+	mission.player.set_conversation(id == "dialogue", speaker)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.hide()
 	panel.show()
@@ -111,7 +129,8 @@ func screen(id: String, title: String) -> void:
 		column.remove_child(child)
 		child.queue_free()
 	column.size = Vector2(656,0)
-	text_node(column,"FRESHWAY    /    CUSTOMER RELATIONS     +",20,LIME)
+	var heading := "TIME PAUSED    /    Q TO RETURN" if id == "dialogue" else "FRESHWAY    /    CUSTOMER RELATIONS     +"
+	text_node(column, heading, 20, LIME)
 	text_node(column,title,42 if title.length()>13 else 70)
 
 func play() -> void:
@@ -119,7 +138,9 @@ func play() -> void:
 	panel.hide()
 	hud.show()
 	mode = "play"
-	mission.player.talking = false
+	speaker = null
+	reply.hide()
+	mission.player.set_conversation(false)
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -171,18 +192,39 @@ func goals() -> void:
 
 func dialogue() -> void:
 	if not mission.entered or mission.paid: return
-	var other := mission.closest()
-	screen("dialogue","Speak to "+other.role if other else "Social actions")
+	speaker = mission.closest()
+	var title_text := "Social actions"
+	if speaker:
+		title_text = "Speak to " + speaker.display_name()
+		if speaker.slot >= 0: title_text += "   /   " + speaker.role
+	screen("dialogue", title_text)
+	if speaker and speaker.last_reply:
+		display_quote(speaker, true)
 	for id: String in mission.social.actions:
+		if id == "chat" and (not speaker or speaker.slot < 0): continue
 		var delay := ceili(mission.social.cooldowns.get(id,0))
 		var title: String = mission.social.actions[id][0]
+		if id == "chat" and speaker.has_follow_up(): title = "Tell me more."
 		if delay: title += "   (%ds)"%delay
 		button(title,choose.bind(id),id=="polite")
 	button("Back",play)
 
 func choose(id: String) -> void:
+	var selected := speaker
 	play()
-	mission.act(id)
+	mission.act(id, selected)
+
+func show_reply(customer: NPC) -> void:
+	mission.player.watch_reply(customer, customer.reaction)
+	respondent = customer
+	remaining = 0
+	display_quote(customer, false)
+
+func display_quote(customer: NPC, history: bool) -> void:
+	reply.position = Vector2(880, 852) if history else Vector2(480, 696)
+	attribution.text = customer.display_name().to_upper() + ("    /    LAST REPLY" if history else "")
+	quote.text = customer.last_reply
+	reply.show()
 
 func results(rank: String, stats: String) -> void:
 	screen("results",rank)
@@ -197,9 +239,16 @@ func say(line: String) -> void:
 	remaining = 3.8
 
 func _process(dt: float) -> void:
+	if mode == "dialogue" and speaker:
+		speaker.face_player(dt)
 	if mode=="results":
 		mission.player.model.animate(dt,0)
 	if mode!="play": return
+	if respondent and respondent.answering and not mission.paid:
+		if not reply.visible: display_quote(respondent, false)
+	else:
+		respondent = null
+		reply.hide()
 	remaining -= dt
 	subtitle.visible = remaining>0
 	objective.text = mission.objective()
@@ -228,4 +277,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("manager"): mission.act("manager")
 		elif event.is_action_pressed("objectives"): goals()
 	elif mode=="goals" and event.is_action_pressed("objectives"): play()
-	elif mode=="dialogue" and event.is_action_pressed("choices"): play()
+	elif mode == "dialogue":
+		if event.is_action_pressed("choices"): play()
+		elif event.is_action_pressed("complain"): choose("complain")
+		elif event.is_action_pressed("manager"): choose("manager")

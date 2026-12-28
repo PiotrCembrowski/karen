@@ -41,9 +41,11 @@ func run() -> void:
 			"wait":
 				m.interact()
 				assert(m.queue.joined)
+				Input.action_press("hurry_wait")
 				for i in 3000:
 					if not m.queue.line: break
 					await physics_frame
+				Input.action_release("hurry_wait")
 			"loss":
 				m.act("drama")
 				m.act("ego")

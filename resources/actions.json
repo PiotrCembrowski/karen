@@ -1,5 +1,6 @@
 {
  "polite":["Excuse me, I only have one item.",2,"talk",0,6,0],
+ "chat":["How's your day going?",0,"talk",0,0,0],
  "priority":["I'm in a hurry.",3,"point",10,10,4],
  "lie":["I was already standing here.",4,"point",16,12,10],
  "friend":["My friend is holding my place.",3,"talk",12,9,6],

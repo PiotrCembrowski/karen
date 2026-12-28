@@ -4,7 +4,7 @@ var store := preload("res://scenes/locations/Market.gd").new()
 var player := preload("res://scripts/player/Player.gd").new()
 
 func _ready() -> void:
-	var keys := {"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"run":KEY_SHIFT,"interact":KEY_E,"complain":KEY_F,"manager":KEY_R,"choices":KEY_Q,"objectives":KEY_TAB,"pause":KEY_ESCAPE}
+	var keys := {"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"run":KEY_SHIFT,"hurry_wait":KEY_SPACE,"interact":KEY_E,"complain":KEY_F,"manager":KEY_R,"choices":KEY_Q,"objectives":KEY_TAB,"pause":KEY_ESCAPE}
 	for action: String in keys:
 		if InputMap.has_action(action): continue
 		InputMap.add_action(action)
@@ -14,8 +14,11 @@ func _ready() -> void:
 	add_child(store)
 	player.position = Vector3(0,0,15.6)
 	add_child(player)
-	for i in 8:
-		var npc := spawn(["Regular","Friendly","Impatient","Nervous","Angry","Regular","Elderly","Friendly"][i],queue.spot(i),colors[i%5])
+	var customers: Array = JSON.parse_string(FileAccess.get_file_as_string("res://resources/customers.json"))
+	for i in customers.size():
+		var profile: Dictionary = customers[i]
+		var npc := spawn(profile.role, queue.spot(i), colors[i % colors.size()])
+		npc.profile = profile
 		npc.slot = i
 		npc.state = NPC.State.WAITING_IN_QUEUE
 		queue.line.append(npc)
@@ -37,7 +40,7 @@ func _ready() -> void:
 	ui.bind(mission)
 
 const NPC := preload("npc/NPC.gd")
-var colors := ["5584af","be6432","7a548d","498479","e6b64e"]
+var colors := ["5584af","be6432","7a548d","498479","e6b64e","5a6584","ab7391","3e8964"]
 var queue := preload("systems/Queue.gd").new()
 var people: Array[NPC] = []
 var cashier: NPC
