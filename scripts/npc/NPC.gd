@@ -8,6 +8,11 @@ enum State {IDLE, SHOPPING, WALKING, WAITING_IN_QUEUE, MOVING_FORWARD, OBSERVING
 @export var anger := 0
 @export var cooperation := 40
 @export var tolerance := 40
+const REPLY_TIME := 6.0
+var profile: Dictionary = {}
+var answering := false
+var last_action := ""
+var last_reply := ""
 var offended := false
 var role := ""
 var state := State.IDLE
@@ -51,51 +56,121 @@ func setup(title: String, pos: Vector3, color: Color, player: Node3D) -> void:
 		"Impatient": patience = 18
 	caption.position.y = 2.03
 	caption.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	caption.pixel_size = .007
+	caption.pixel_size = .0045
 	caption.font_size = 34
 	add_child(caption)
 
 func go(point: Vector3, mode: State) -> void:
 	state = mode
+	answering = false
 	reaction = 0
 	caption.text = ""
 	goal = point
 	agent.target_position = point
 
-func react(impact: int, direct: bool) -> String:
+func has_follow_up() -> bool:
+	return slot >= 0 and last_action == "chat" and last_reply == profile.chat
+
+func display_name() -> String:
+	return profile.get("name", role)
+
+func will_help() -> bool:
+	return slot >= 0 and not offended and cooperation + patience - anger >= 110
+
+func react(id: String, impact: int, direct: bool, has_item: bool = true) -> String:
 	if reaction <= 0: resume = state
-	reaction = 2.6
-	stress = clampi(stress+impact,0,100)
-	patience = clampi(patience-impact,0,100)
-	anger = clampi(anger+impact*assertiveness/50,0,100)
-	state = State.OBSERVING_KAREN
-	var line := "What's going on?"
-	if impact < 0:
-		state = State.TALKING
-		line = "Thanks for understanding."
-	elif direct and cooperation + patience - anger >= 110:
-		state = State.TALKING
-		line = "Go ahead, just this once."
-	elif confidence < 30:
-		line = "Please don't film me."
-	elif anger >= tolerance or patience < 15:
-		offended = true
-		state = State.CALLING_SECURITY if anger >= 80 else State.ARGUING
-		line = "Security!" if anger >= 80 else "Back of the line!"
-	elif direct or stress > 30:
-		state = State.COMPLAINING
-		line = "We're all in a hurry."
-	caption.text = line
-	model.pose("complain" if state == State.ARGUING else "talk")
+	answering = direct
+	reaction = REPLY_TIME if direct else 2.8
+	stress = clampi(stress + impact, 0, 100)
+	patience = clampi(patience - impact, 0, 100)
+	anger = clampi(anger + impact * assertiveness / 50, 0, 100)
+	state = State.TALKING if direct else State.OBSERVING_KAREN
+	if impact > 0:
+		if anger >= tolerance or patience < 15:
+			offended = true
+			state = State.CALLING_SECURITY if anger >= 80 else State.ARGUING
+		elif direct or stress > 30:
+			state = State.COMPLAINING
+
+	var cue := id if direct else "aside"
+	if state == State.CALLING_SECURITY:
+		cue = "security"
+	elif direct and id == "chat":
+		if offended: cue = "rebuff"
+		elif has_follow_up(): cue = "chat_more"
+	elif direct and id == "polite" and not has_item:
+		cue = "missing"
+	elif direct and id == "polite" and (offended or (not will_help() and role in ["Friendly", "Elderly"])):
+		cue = "rebuff"
+	elif direct and id == last_action and id != "wait" and not (id == "polite" and will_help()):
+		cue = "again"
+	var line: String
+	if cue == "missing":
+		line = "One item? Your hands are empty."
+	elif not direct and impact < 0:
+		line = ""
+	elif profile.is_empty():
+		line = _shopper_line(cue)
+	else:
+		line = profile[cue]
+
+	# The full answer goes in the HUD. Only short interjections belong in 3D.
+	caption.text = ""
+	if direct:
+		last_action = id
+		last_reply = line
+		caption.text = display_name()
+	model.pose(_gesture(id, direct), 2.4 if direct else 1.6)
 	return line
 
+func _shopper_line(cue: String) -> String:
+	match cue:
+		"record": return "Please keep me out of the video."
+		"wait": return "Thank you."
+		"polite", "priority": return "I'm still shopping. Try asking at the register."
+		"security": return "Security!"
+		"aside": return "What's going on?"
+		_: return "I'm just here for groceries."
+
+func _gesture(id: String, direct: bool) -> String:
+	if id == "wait": return "nod"
+	if state == State.CALLING_SECURITY: return "point"
+	if confidence < 30: return "shield" if id == "record" else "cross"
+	if state == State.ARGUING: return "complain"
+	if offended and id in ["chat", "polite"]: return "cross"
+	if direct and id == "chat" and role == "Friendly": return "wave"
+	if not direct: return "cross" if stress > 20 else "glance"
+	if id == "polite" and will_help(): return "wave"
+	match role:
+		"Impatient": return "watch"
+		"Angry": return "point"
+		"Elderly": return "talk"
+		_: return "shrug" if id in ["friend", "ego", "lie"] else "talk"
+
+# Each slot is a reserved, straight stretch of the lane. Navigation resumes on exit.
+func step_in_line(dt: float, speed: float) -> void:
+	position = position.move_toward(goal, speed * dt)
+	velocity = Vector3.FORWARD * speed
+	if position.is_equal_approx(goal):
+		state = State.WAITING_IN_QUEUE
+		velocity = Vector3.ZERO
+
+func face_player(dt: float) -> void:
+	var toward := target.position - position
+	model.rotation.y = lerp_angle(model.rotation.y, atan2(-toward.x, -toward.z), minf(1, dt * 9))
+
 func _physics_process(dt: float) -> void:
+	if state == State.MOVING_FORWARD:
+		model.rotation.y = lerp_angle(model.rotation.y, 0, dt * 6)
+		model.animate(dt, velocity.length())
+		velocity = Vector3.ZERO
+		return
 	velocity = Vector3.ZERO
 	if reaction > 0:
 		reaction -= dt
-		var toward := target.position-position
-		model.rotation.y = atan2(-toward.x,-toward.z)
+		face_player(dt)
 		if reaction <= 0:
+			answering = false
 			state = resume
 			caption.text = ""
 	elif position.distance_to(goal) > .12:
@@ -111,9 +186,6 @@ func _physics_process(dt: float) -> void:
 		var look := target.position - position
 		if look.length()<5:
 			model.rotation.y = lerp_angle(model.rotation.y,atan2(-look.x,-look.z),dt*6)
-	elif state == State.MOVING_FORWARD:
-		state = State.WAITING_IN_QUEUE
-		model.rotation.y = 0
 	elif state == State.LEAVING_STORE:
 		if route:
 			go(route.pop_front(),state)

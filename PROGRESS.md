@@ -2,16 +2,29 @@
 
 ## Status
 
-Phase 5 in progress. The first sandbox mission is playable in Godot 4.7.2.
+Phase 5 in progress. The first sandbox mission is playable in Godot 4.8 stable.
 The project targets Windows x86-64, Forward+, 1920 × 1080 with a 1280 × 720 initial window.
 
 ## Running
 
-Import project.godot in Godot 4.7.2 and press F5. Select New Game.
+Import project.godot in Godot 4.8 stable and press F5. Select New Game.
 Move with WASD, run with Shift, look with the mouse. Use E to interact, Q for social actions,
 F to complain, R to call management, Tab for objectives and Escape to pause or close a menu.
 Sensitivity is adjustable in Settings. For Windows export, install matching official export templates,
 create the build directory and select the Windows Desktop preset.
+
+## Conversations and checkout pacing
+
+- Q pauses the clock, the line and action cooldowns. Karen faces the selected speaker.
+  Closing the menu resumes play. A reply holds the line for six seconds.
+  Move or look around to break the camera focus early. Reopen Q to reread the last answer.
+- Try “How's your day going?” and then “Tell me more.” Each of the eight customers
+  has a story. Small talk does not request priority or give up a place in line.
+  Customers remember repeated requests and may withdraw their help after a scene.
+- Normal service takes 42 seconds per customer plus movement. Each person starts
+  0.26 seconds after the previous one and walks at 0.64 m/s in the lane.
+  E joins the line. Hold Space after joining to accelerate just the checkout timer
+  by 14×. Releasing it restores normal speed.
 
 ## Completed
 
@@ -33,7 +46,7 @@ create the build directory and select the Windows Desktop preset.
    Walk along the right side of the line, pay at 01 with E and return through the entrance.
 3. On separate runs try F then the one-star review, R then meeting the manager at 01,
    or public drama followed by the identity and review choices beside the line.
-4. For normal checkout press E beside a waiting customer and wait until the line clears.
+4. For normal checkout press E beside a waiting customer and hold Space to pass time.
    For defeat, escalate to 100 chaos and stay near security.
 5. Restart from the result screen. Check the original eight customers and an empty inventory.
 
@@ -43,6 +56,8 @@ Game.gd assembles the market and cast. Register new locations and missions there
 the mission selector. OneItem.gd owns checkout-specific rules. Queue, Social and Audio
 are separate systems. Edit resources/actions.json to tune the ordered choices.
 Each entry contains text, cooldown seconds, gesture, chaos delta, power delta and attention delta.
+resources/customers.json defines the cast in queue order and supplies each customer's lines.
+Queue.gd controls service time, step speed and spacing between starts.
 NPC.gd contains personality defaults and state transitions. Replace Model.gd internals with
 an imported humanoid and AnimationTree while keeping build, pose and animate. Use meters,
 feet at the origin and local -Z forward. Replace Market.gd geometry behind its products
@@ -50,15 +65,20 @@ and slide interface and regenerate the navigation grid when fixture dimensions c
 
 ## Validation
 
-Run bash tests/run.sh with Godot 4.7.2 on PATH. All four headless suites passed on Linux.
+Run bash tests/run.sh with Godot 4.8 stable on PATH. All five headless suites passed on Linux.
 
 - camera.gd checks spring arm shortening, recovery and solid shelving.
 - queue.gd checks personality differences, offense memory, cooldown, decay, all seven
   reassigned positions and departure through the entrance.
+- conversation.gd leaves the menu open for a simulated minute before a scan, checks
+  a conversation during movement, history, gestures, repeated requests and small talk.
 - routes.gd checks polite, manager, pressure, drama, ordinary and removal outcomes.
   It moves the player between interaction points and simulates NPC travel.
 - play.gd uses movement and action inputs and button signals to complete a continuous
   walk from the main menu through the purchase and exit, then checks scene restart.
+
+The dialogue menu, reply framing and follow-up panel were also checked on Linux at
+1280 × 720 with the Compatibility renderer. The project still defaults to Forward+.
 
 ## Known limitations and next work
 
@@ -72,4 +92,4 @@ Run bash tests/run.sh with Godot 4.7.2 on PATH. All four headless suites passed 
 - Add cart rattles, background conversations, PA announcements and recorded reactions.
   Music bus reserved. Audio playback is skipped on the dummy driver.
 - Verify appearance, mouse feel, sound and 1080p frame times on Windows hardware.
-  No Windows executable, visual review or 60 FPS benchmark was produced here.
+  The Windows executable and Forward+ performance remain unverified.

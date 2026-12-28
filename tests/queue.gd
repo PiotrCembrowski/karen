@@ -11,8 +11,8 @@ func run() -> void:
 	var q := game.queue
 	assert(q.line.size()==8)
 	assert(not q.priority and not q.joined)
-	assert(q.line[1].react(0,true) != q.line[2].react(0,true))
-	q.line[4].react(24,true)
+	assert(q.line[1].react("polite", 0, true) != q.line[2].react("polite", 0, true))
+	q.line[4].react("complain", 24, true)
 	assert(q.line[4].offended)
 	var social := game.mission.social
 	assert(social.use("complain"))
@@ -21,7 +21,12 @@ func run() -> void:
 	assert(social.chaos < social.peak)
 	var first := q.line[0]
 	q.advance()
-	for i in 180: await physics_frame
+	game.mission.entered = true
+	for i in 45: await physics_frame
+	assert(q.line[0].position.z > q.spot(0).z + .6)
+	assert(q.line[0].position.z < q.spot(1).z)
+	assert(q.line[6].position.is_equal_approx(q.spot(7)))
+	for i in 210: await physics_frame
 	assert(q.line.size()==7)
 	for i in 7: assert(q.line[i].position.distance_to(q.spot(i)) < .2)
 	for i in 800:

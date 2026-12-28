@@ -4,6 +4,7 @@ const NPC := preload("../npc/NPC.gd")
 const DESK := Vector3(.65,0,.4)
 const DOOR := Vector3(0,0,14)
 signal message(text: String)
+signal customer_spoke(customer: NPC)
 signal finished(rank: String, stats: String)
 signal sound(id: String)
 var social := preload("../systems/Social.gd").new()
@@ -70,19 +71,21 @@ func objective() -> String:
 	if not visited: return "Approach the line at checkout 01"
 	if queue.priority or not queue.line: return "Pay at the green register 01"
 	if called and not approved: return "Meet the manager beside register 01"
-	if queue.joined: return "Wait your turn • %d ahead" % queue.line.size()
+	if queue.joined: return "Wait your turn • %d ahead • Hold Space to hurry" % queue.line.size()
 	return "Ask for priority [Q] or join the line [E]"
 
 func prompt() -> String:
 	if not entered or paid: return ""
 	if not item and product_near(): return "E    Take item   /   $1.49"
-	if item and near(DESK,2.05):
-		return "E    Pay $1.49" if queue.priority or not queue.line else "E    Request early service     Q    Negotiate"
 	var npc := closest()
+	var talk := "Q   Talk to %s" % npc.display_name() if npc else "Q   Negotiate"
+	if item and near(DESK,2.05):
+		return "E    Pay $1.49" if queue.priority or not queue.line else "E    Request early service     " + talk
 	if npc:
 		if npc.slot >= 0 and item:
-			return "%s   •   Q   Talk     E   Join line" % npc.role
-		return "E   Talk to %s" % npc.role
+			if queue.joined or queue.priority: return talk
+			return "%s   •   %s     E   Join line" % [npc.role, talk]
+		return "E   Talk to %s" % npc.display_name()
 	return "Q    Social actions"
 
 func interact() -> bool:
@@ -102,11 +105,34 @@ func interact() -> bool:
 		else:
 			act("priority")
 	elif closest():
-		if item and closest().slot >= 0: act("wait")
+		if item and closest().slot >= 0 and not queue.joined and not queue.priority: act("wait")
 		else: return true
 	return false
 
-func act(id: String) -> void:
+func _reactions(id: String, impact: int, other: NPC) -> void:
+	var witness: NPC
+	var aside := ""
+	var radius := 12.0 if id == "drama" else 4.0 + social.chaos * .05
+	for npc in people:
+		if not npc.visible or (npc.slot < 0 and npc.role != "Shopper"): continue
+		var direct := npc == other
+		if not direct and (impact == 0 or not near(npc.position, radius)): continue
+		var line := npc.react(id, impact, direct, item)
+		if direct:
+			customer_spoke.emit(npc)
+		elif not witness or player.position.distance_to(npc.position) < player.position.distance_to(witness.position):
+			witness = npc
+			aside = line
+		if npc.state == NPC.State.CALLING_SECURITY:
+			social.attention = minf(100, social.attention + 5)
+		if id == "drama" and npc.role == "Shopper":
+			npc.route.push_front(npc.goal)
+			npc.goal = npc.position.lerp(player.position, .45)
+			npc.agent.target_position = npc.goal
+	# Everyone can react, but only one bystander chimes in over the speaker.
+	if witness: witness.caption.text = aside
+
+func act(id: String, speaker: NPC = null) -> void:
 	if paid or done or not entered: return
 	if not social.use(id):
 		message.emit("Give it another %d seconds." % ceili(social.cooldowns[id]))
@@ -114,22 +140,12 @@ func act(id: String) -> void:
 	var action: Array = social.actions[id]
 	player.model.pose(action[2])
 	sound.emit("reaction")
-	var other := closest()
+	var other := speaker if speaker else closest()
 	var in_line := item and (near(DESK,2.05) or (other != null and other.slot >= 0))
-	var response := "Karen: "+str(action[0])
+	var response := "" if other else "Karen: " + str(action[0])
 	var impact := int(action[3])
-	for npc in people:
-		if not npc.visible or npc.slot < 0 and npc.role != "Shopper": continue
-		var direct := npc == other or (in_line and npc.slot == 0 and near(DESK,2.05))
-		if direct or (impact != 0 and near(npc.position,12 if id == "drama" else 4+social.chaos*.05)):
-			var line := npc.react(impact,direct)
-			if direct: response = npc.role+": "+line
-			if npc.state == NPC.State.CALLING_SECURITY:
-				social.attention = minf(100,social.attention+5)
-			if id == "drama" and npc.role == "Shopper":
-				npc.route.push_front(npc.goal)
-				npc.goal = npc.position.lerp(player.position,.45)
-				npc.agent.target_position = npc.goal
+	_reactions(id, impact, other)
+	if id == "chat": return
 	if social.chaos >= 81 and not public_scene:
 		public_scene = true
 		sound.emit("reaction")
@@ -140,16 +156,16 @@ func act(id: String) -> void:
 		response = "Cashier: Management is on the way to register 01."
 	elif id == "wait":
 		queue.joined = in_line or queue.joined
-		response = "Cashier: We'll speed things up." if queue.joined else "Everyone takes a breath."
+		response = "You've joined the line. Hold Space to pass time." if queue.joined else "Everyone takes a breath."
 	elif in_line and queue.line and not queue.priority:
 		queue.joined = false
 		if id == "polite":
-			if other and other.slot >= 0 and other.cooperation+other.patience-other.anger >= 110:
+			if other and other.will_help():
 				support += 1
 				queue.priority = true
-				response = other.role+": I'll vouch for her. Let her through!"
+				response = "Priority granted  •  Pay at register 01"
 			else:
-				response += "   •   Try someone friendly."
+				response = "Try asking someone else."
 		else:
 			pressure += impact
 			if social.chaos >= 81:
@@ -158,7 +174,8 @@ func act(id: String) -> void:
 			elif pressure >= 40 and social.power >= 60:
 				queue.priority = true
 				response = "Cashier: Fine! One item. Then please leave."
-			else: response += "   •   Priority refused"
+			elif id in ["priority", "lie", "friend"]:
+				response = "Keep your place or try another customer."
 	if other == cashier and not in_line and id != "manager":
 		cashier.model.pose("talk")
 		response = "Cashier: Pick something up before we discuss your emergency."
@@ -168,7 +185,7 @@ func act(id: String) -> void:
 	elif other == manager and not in_line and id != "manager":
 		manager.model.pose("talk")
 		response = "Manager: Let's discuss this at checkout 01."
-	message.emit(response)
+	if response: message.emit(response)
 
 func tick(dt: float) -> void:
 	if done: return
@@ -184,7 +201,7 @@ func tick(dt: float) -> void:
 			footsteps = .95/player.velocity.length()
 	if player.position.z < 13.6: entered = true
 	if item and (near(DESK,2.05) or (closest() and closest().slot >= 0)): visited = true
-	if entered: queue.tick(dt)
+	if entered: queue.tick(dt, Input.is_action_pressed("hurry_wait"))
 	if called and not approved and not paid and manager.position.distance_to(manager.goal)<.3:
 		if near(manager.position,3) and item and social.chaos <= 60:
 			manager.state = NPC.State.TALKING
