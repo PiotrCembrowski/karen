@@ -97,6 +97,7 @@ func interact() -> bool:
 	elif item and near(DESK,2.05):
 		if queue.priority or not queue.line:
 			paid = true
+			player.model.face.play("victory")
 			skipped = queue.line.size()
 			queue.priority = false
 			cashier.model.pose("talk")
@@ -117,6 +118,9 @@ func _reactions(id: String, impact: int, other: NPC) -> void:
 		if not npc.visible or (npc.slot < 0 and npc.role != "Shopper"): continue
 		var direct := npc == other
 		if not direct and (impact == 0 or not near(npc.position, radius)): continue
+		if not direct:
+			var ray := PhysicsRayQueryParameters3D.create(player.position+Vector3.UP*1.52,npc.position+Vector3.UP*1.52,1)
+			if not player.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
 		var line := npc.react(id, impact, direct, item)
 		if direct:
 			customer_spoke.emit(npc)
@@ -144,6 +148,10 @@ func act(id: String, speaker: NPC = null) -> void:
 	var in_line := item and (near(DESK,2.05) or (other != null and other.slot >= 0))
 	var response := "" if other else "Karen: " + str(action[0])
 	var impact := int(action[3])
+	var takes := {"polite":"polite","chat":"polite","manager":"manager","ego":"passive","lie":"wrong","review":"rage","drama":"meltdown","complain":"disbelief","wait":"calm","priority":"excuse"}
+	player.model.face.partner = other
+	player.model.face.play(takes.get(id,"passive"),1.,2.8,6.,0.,action[0])
+	cashier.model.face.play("exhausted" if impact > 0 else "polite",.86,3.,4.,.48)
 	_reactions(id, impact, other)
 	if id == "chat": return
 	if social.chaos >= 81 and not public_scene:
@@ -151,6 +159,7 @@ func act(id: String, speaker: NPC = null) -> void:
 		sound.emit("reaction")
 	if id == "manager":
 		called = true
+		manager.model.face.play("exhausted",1.,2.8)
 		cashier.state = NPC.State.CALLING_MANAGER
 		manager.go(Vector3(2.4,0,.25),NPC.State.WALKING)
 		response = "Cashier: Management is on the way to register 01."
@@ -215,6 +224,7 @@ func tick(dt: float) -> void:
 	if social.chaos > 60 or social.attention >= 60:
 		if not watching:
 			watching = true
+			guard.model.face.play("rage",.7,4.)
 			interventions += 1
 			message.emit("Security: Last warning. Step away or calm down.")
 		if guard.goal.distance_to(player.position) > .6 and not near(guard.position,1.15):

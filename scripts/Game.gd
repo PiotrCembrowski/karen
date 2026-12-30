@@ -14,6 +14,7 @@ func _ready() -> void:
 	add_child(store)
 	player.position = Vector3(0,0,15.6)
 	add_child(player)
+	preload("systems/Graphics.gd").apply(self)
 	var customers: Array = JSON.parse_string(FileAccess.get_file_as_string("res://resources/customers.json"))
 	for i in customers.size():
 		var profile: Dictionary = customers[i]
