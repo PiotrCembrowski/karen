@@ -17,6 +17,8 @@ var offended := false
 var role := ""
 var state := State.IDLE
 var resume := State.IDLE
+var hesitation := 0.0
+var pending_pose := ""
 var reaction := 0.0
 var agent := NavigationAgent3D.new()
 var model := preload("Model.gd").new()
@@ -120,7 +122,21 @@ func react(id: String, impact: int, direct: bool, has_item: bool = true) -> Stri
 		last_action = id
 		last_reply = line
 		caption.text = display_name()
-	model.pose(_gesture(id, direct), 2.4 if direct else 1.6)
+	pending_pose = _gesture(id, direct)
+	hesitation = .09 + (.29 if role in ["Nervous","Elderly"] else .05)
+	if not direct: hesitation += position.distance_to(target.position)*.086 + randf_range(.04,.31)
+	var take := "excuse"
+	if role == "Nervous": take = "wrong"
+	elif role == "Impatient": take = "exhausted"
+	elif role == "Angry": take = "rage"
+	elif role == "Friendly": take = "polite" if direct else "laugh"
+	elif id in ["lie","ego","drama"]: take = "disbelief"
+	if offended: take = "rage" if anger < 75 else "meltdown"
+	elif impact < 0: take = "calm"
+	model.face.partner = target
+	model.face.mood = Vector4(stress*.002,0,anger*.005,-stress*.002)
+	model.face.play(take,.88,3.8 if direct else 2.,5.,hesitation,line if direct else "")
+	model.pose(pending_pose, 2.4 if direct else 1.6)
 	return line
 
 func _shopper_line(cue: String) -> String:
@@ -166,10 +182,18 @@ func _physics_process(dt: float) -> void:
 		velocity = Vector3.ZERO
 		return
 	velocity = Vector3.ZERO
+	if reaction > 0 and hesitation > 0:
+		reaction -= dt
+		model.timer = 0
+		hesitation -= dt
+		if hesitation <= 0: model.pose(pending_pose, 2.1 if answering else 1.2)
+		model.animate(dt, 0)
+		return
 	if reaction > 0:
 		reaction -= dt
 		face_player(dt)
 		if reaction <= 0:
+			model.face.partner = null
 			answering = false
 			state = resume
 			caption.text = ""

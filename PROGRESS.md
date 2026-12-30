@@ -80,7 +80,40 @@ Run bash tests/run.sh with Godot 4.8 stable on PATH. All five headless suites pa
 The dialogue menu, reply framing and follow-up panel were also checked on Linux at
 1280 × 720 with the Compatibility renderer. The project still defaults to Forward+.
 
+## Phase 5 • Character performance and checkout presentation
+
+- Model, Wardrobe and Performance share a CC0-derived head with 54 relative shape keys.
+  Twelve expressions blend with gaze, blinks, breathing and text-driven jaw movement.
+  The live controller drives 25 keys. See assets/CREDITS.md for sources and Blender handoff.
+- NPC and OneItem add delayed reactions and attention to nearby events. Karen wears
+  a coral blazer, blonde bob, hoops, sunglasses and a shoulder bag. The cashier wears teal.
+  Market adds checkout details, surface shading and adjusted light and shadow settings.
+- Hold Alt and move the mouse to orbit. Settings include camera distance, automatic
+  framing, optional Forward+ reaction depth of field and Low through Custom quality.
+- From the main menu press F7, then left/right for expressions and up/down for
+  strength. F8 plays a 24-second, 16-shot expired coupon rehearsal. Escape returns
+  to the menu. Both modes use the game actors with mission simulation paused.
+
+### Verification
+
+Godot 4.8 stable on Linux. Run godot --headless --import then bash tests/run.sh.
+All six suites passed, including visual.gd for quality settings, active shape
+weights, shot progression and coupon orientation. The Windows Desktop preset PCK
+started headlessly. Inspected 800 × 450 Compatibility frames via Mesa llvmpipe.
+The coupon had been edge-on. Its stamp now faces the camera.
+
+One headless tests/play.gd run at fixed simulation rate 60 before and after the
+overhaul used 1.077 and 1.976 CPU seconds respectively, with 151644 and 163764 KiB
+peak RSS. These single runs include startup and vary with host load. They provide
+no GPU frame time or evidence of 60 fps. Next measure 1080p Forward+ on Windows
+with a Ryzen 5 5600, RTX 3060 and 16 GB, especially with a full queue.
+
 ## Known limitations and next work
+
+- The shared head limits individual likeness. Prioritize distinct sculpted faces,
+  detailed skin maps, hair cards, a skinned body and articulated hands. Speech uses
+  text timing. Recorded phonemes and synchronized mouth shapes are still needed.
+  Accessories sway procedurally. Clothing simulation and motion blur remain open.
 
 - Visual quality is prototype level. Replace geometric characters, simple carts, parked cars,
   food and gesture loops with rigged models, authored animations and textured PBR props.

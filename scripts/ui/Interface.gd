@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const Graphics := preload("../systems/Graphics.gd")
 const NPC := preload("../npc/NPC.gd")
 const Mission := preload("../missions/OneItem.gd")
 const DARK := Color("10252cef")
@@ -151,6 +152,7 @@ func menu() -> void:
 	button("Mission selection",selection)
 	button("Settings",settings)
 	button("Quit",get_tree().quit)
+	text_node(column,"F7   Expressions     F8   Coupon screen test",20,LIME)
 	text_node(column,"\nWASD   Move     Shift   Run     Mouse   Look\nE   Interact     Q   Talk     F   Complain\nR   Manager     Tab   Goals     Esc   Pause",22)
 
 func selection() -> void:
@@ -177,7 +179,41 @@ func settings() -> void:
 		sensitivity = value
 		mission.player.sensitivity = value)
 	column.add_child(slider)
+	text_node(column,"Camera distance   /   Hold Alt to orbit",24)
+	var zoom := HSlider.new()
+	zoom.min_value = 2.
+	zoom.max_value = 5.
+	zoom.step = .1
+	zoom.value = Graphics.distance
+	zoom.value_changed.connect(func(value: float) -> void: Graphics.distance = value)
+	column.add_child(zoom)
+	var quality := OptionButton.new()
+	for preset: String in Graphics.PRESETS: quality.add_item(preset)
+	quality.selected = Graphics.level
+	quality.add_theme_font_size_override("font_size",24)
+	quality.item_selected.connect(func(index: int) -> void:
+		Graphics.level = index
+		Graphics.apply(get_parent())
+		settings.call_deferred())
+	column.add_child(quality)
+	toggle("Automatic cinematic camera",Graphics.cinematic,func(v: bool) -> void: Graphics.cinematic = v)
+	toggle("Reaction depth of field (Forward+)",Graphics.depth,func(v: bool) -> void: Graphics.depth = v)
+	if Graphics.level == 4:
+		toggle("Sun shadows",Graphics.shadows,func(v: bool) -> void: Graphics.shadows = v)
+		toggle("Ambient occlusion",Graphics.ao,func(v: bool) -> void: Graphics.ao = v)
+		toggle("Reflections",Graphics.reflections,func(v: bool) -> void: Graphics.reflections = v)
+	text_node(column,"Camera shake and motion blur are off.",19)
 	button("Back",pause if started else menu)
+
+func toggle(title: String, enabled: bool, action: Callable) -> void:
+	var check := CheckButton.new()
+	check.text = title
+	check.button_pressed = enabled
+	check.add_theme_font_size_override("font_size",23)
+	check.toggled.connect(func(value: bool) -> void:
+		action.call(value)
+		Graphics.apply(get_parent()))
+	column.add_child(check)
 
 func reload(next: bool) -> void:
 	restart = next
@@ -241,6 +277,7 @@ func say(line: String) -> void:
 func _process(dt: float) -> void:
 	if mode == "dialogue" and speaker:
 		speaker.face_player(dt)
+		speaker.model.animate(dt,0.)
 	if mode=="results":
 		mission.player.model.animate(dt,0)
 	if mode!="play": return
@@ -262,6 +299,11 @@ func _process(dt: float) -> void:
 		values[i].text = str(roundi(meters[i].value))
 
 func _unhandled_input(event: InputEvent) -> void:
+	if mode == "main" and event is InputEventKey and event.pressed and event.keycode in [KEY_F7,KEY_F8]:
+		var test := preload("ScreenTest.gd").new()
+		get_parent().add_child(test)
+		test.start(get_parent(), event.keycode == KEY_F7)
+		return
 	if event.is_action_pressed("pause"):
 		match mode:
 			"play": pause()

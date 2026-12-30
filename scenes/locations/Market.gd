@@ -14,7 +14,7 @@ func material(color: String) -> StandardMaterial3D:
 	if not materials.has(color):
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(color)
-		mat.roughness = .33
+		mat.roughness = .62 if color == WHITE else .39
 		if color == "ffffee":
 			mat.emission_enabled = true
 			mat.emission = Color.WHITE * 2
@@ -74,7 +74,7 @@ func shelf(x: float,z: float,cold: bool = false) -> void:
 		for side: int in [-1,1]:
 			for j in 24:
 				var pos := Vector3(x+side*.59,y+.18,z-2.3+j*.2)
-				mm.set_instance_transform(index,Transform3D(Basis.from_scale(Vector3(.24,.3,.18)),pos))
+				mm.set_instance_transform(index,Transform3D(Basis.from_scale(Vector3(.24,.27+.03*sin(j*3.1+level),.18)).rotated(Vector3.UP,.055*sin(j+level)),pos))
 				mm.set_instance_color(index,Color([RED,"e9b837","356da1",WHITE,"66a54d"][(level+floori(j/4.0))%5]))
 				index += 1
 			if cold:
@@ -82,28 +82,36 @@ func shelf(x: float,z: float,cold: bool = false) -> void:
 	products.append(Vector3(x,1,z+2.55))
 	sign_at("$1.49",products.back(),1,RED)
 
+var env := Environment.new()
+var sun := DirectionalLight3D.new()
+
 func _ready() -> void:
-	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("bedced")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color.WHITE
-	env.ambient_light_energy = .66
-	env.ssao_enabled = true
-	env.ssr_enabled = true
+	env.ambient_light_color = Color("e6efff")
+	env.ambient_light_energy = .58
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = .95
+	sun.directional_shadow_max_distance = 30
+	sun.shadow_blur = 1.65
+	sun.light_color = Color("fff3df")
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
-	var sun := DirectionalLight3D.new()
+
 	sun.rotation_degrees = Vector3(-58,32,0)
-	sun.light_energy = .55
+	sun.light_energy = .38
 	add_child(sun)
 	box(Vector3.ZERO-Vector3.UP*.1,Vector3(50,.2,60),"69737b")
-	box(Vector3(0,-.045,-1),Vector3(30,.1,30),"d6d5cb")
+	var floor_mat := ShaderMaterial.new()
+	floor_mat.shader = preload("res://shaders/Surface.gdshader")
+	floor_mat.set_shader_parameter("tint", Color("898580"))
+	box(Vector3(0,-.045,-1),Vector3(30,.1,30),"d6d5cb").material_override = floor_mat
 	for i in range(-14,15,2):
-		box(Vector3(i,.006,-1),Vector3(.013,.002,30),"a5a899")
-		box(Vector3(0,.006,i),Vector3(30,.002,.013),"a5a899")
-	box(Vector3(0,5,-1),Vector3(30,.15,30),"acbaba")
+		box(Vector3(i,.006,-1),Vector3(.013,.002,30),"726f69")
+		box(Vector3(0,.006,i),Vector3(30,.002,.013),"726f69")
+	box(Vector3(0,5,-1),Vector3(30,.15,30),"acbaba").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	box(Vector3(0,2.5,-16),Vector3(30,5,.25),WHITE,true)
 	for side: int in [-1,1]:
 		box(Vector3(side*15,2.5,-1),Vector3(.2,5,30),WHITE,true)
@@ -168,9 +176,24 @@ func _ready() -> void:
 		for z in [-6,6]:
 			var lamp := OmniLight3D.new()
 			lamp.position = Vector3(x,4.4,z)
-			lamp.light_energy = .42
+			lamp.light_energy = .49
 			lamp.omni_range = 8
 			add_child(lamp)
+	sign_at("RETURNS   /   Receipt required. Volume optional.",Vector3(10,1.55,9),6,INK)
+	sign_at("SMILES GUARANTEED*",Vector3(-3.1,2.52,-1.7),3.7,RED)
+	sign_at("FRESHWAY     +     Open every day",Vector3(0,3.8,13.8),7)
+	for i in 4:
+		var x := -1.15-i*3.35
+		for j in 4:
+			box(Vector3(x-.14,1.36-.05*j,.277),Vector3(.24-.03*j,.018,.012),TEAL)
+		box(Vector3(x+.33,1.14,.55),Vector3(.28,.2,.3),INK)
+		box(Vector3(x+.33,1.245,.55),Vector3(.19,.012,.2),WHITE)
+		for j in 6:
+			box(Vector3(x+.33,1.254,.48+.025*j),Vector3(.14,.004,.006),INK)
+	for i in 9:
+		box(Vector3(10.5, .86+.019*i,-14),Vector3(.32,.019,.42),WHITE).rotation.y = .12*sin(i)
+	for x in [-12,-8,-4,0,4]:
+		sign_at("OATLYN   /   BREAKFAST" if x != -12 else "COLD   /   MILK", Vector3(x,2.34,-5.5), 2.8, INK)
 	make_navigation()
 
 # Shared grid vertices keep navigation connected around the solid fixtures.
