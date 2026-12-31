@@ -1,0 +1,147 @@
+{
+  "Head_Skin": [
+    69313,
+    138176,
+    60
+  ],
+  "Eye_Left": [
+    2368,
+    4608,
+    0
+  ],
+  "Cornea_Left": [
+    1216,
+    2304,
+    0
+  ],
+  "TearDuct_Left": [
+    312,
+    576,
+    9
+  ],
+  "Eyelashes_Upper_Left": [
+    1392,
+    1160,
+    12
+  ],
+  "Tearline_Left": [
+    790,
+    1560,
+    10
+  ],
+  "Eyelashes_Lower_Left": [
+    864,
+    720,
+    10
+  ],
+  "Eyebrow_Left": [
+    6300,
+    5250,
+    11
+  ],
+  "Eye_Right": [
+    2368,
+    4608,
+    0
+  ],
+  "Cornea_Right": [
+    1216,
+    2304,
+    0
+  ],
+  "TearDuct_Right": [
+    312,
+    576,
+    9
+  ],
+  "Eyelashes_Upper_Right": [
+    1392,
+    1160,
+    13
+  ],
+  "Tearline_Right": [
+    790,
+    1560,
+    10
+  ],
+  "Eyelashes_Lower_Right": [
+    864,
+    720,
+    10
+  ],
+  "Eyebrow_Right": [
+    6300,
+    5250,
+    12
+  ],
+  "Teeth_Upper": [
+    6272,
+    11648,
+    0
+  ],
+  "Gums_Upper": [
+    3416,
+    6720,
+    0
+  ],
+  "Teeth_Lower": [
+    6272,
+    11648,
+    0
+  ],
+  "Gums_Lower": [
+    3416,
+    6720,
+    0
+  ],
+  "Tongue": [
+    3240,
+    6336,
+    6
+  ],
+  "Oral_Cavity": [
+    1200,
+    2040,
+    0
+  ],
+  "Scalp": [
+    1280,
+    1200,
+    0
+  ],
+  "Hair_Base": [
+    2720,
+    2584,
+    0
+  ],
+  "Hair_Primary_Cards": [
+    10036,
+    9650,
+    0
+  ],
+  "Hair_Secondary_Cards": [
+    20000,
+    19200,
+    0
+  ],
+  "Hair_Detail_Cards": [
+    28732,
+    27426,
+    0
+  ],
+  "Hairline_Strands": [
+    13680,
+    12960,
+    0
+  ],
+  "Hair_Flyaways": [
+    10580,
+    10120,
+    0
+  ],
+  "Peach_Fuzz": [
+    3400,
+    1700,
+    0
+  ]
+}
